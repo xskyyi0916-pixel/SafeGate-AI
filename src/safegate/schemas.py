@@ -29,6 +29,12 @@ class DocStatus(str, Enum):
     DEPRECATED = "deprecated"
 
 
+class RouteLayer(str, Enum):
+    L1_CACHE = "L1_CACHE"
+    L2_RBAC_RAG = "L2_RBAC_RAG"
+    L3_BLOCKED = "L3_BLOCKED"
+
+
 class UserContext(BaseModel):
     """Identity and authorization context propagated through the entire AI pipeline."""
 
@@ -71,6 +77,42 @@ class RetrievalResponse(BaseModel):
     allowed_pool_size: int
     blocked_doc_count: int
     hits: list[RetrievalHit]
+    latency_ms: float
+
+
+class GuardrailResult(BaseModel):
+    allowed: bool
+    risk_type: Optional[str] = None
+    matched_rule: Optional[str] = None
+
+
+class SanitizedChunk(BaseModel):
+    doc_id: str
+    title: str
+    clean_text: str
+    stripped_injection_count: int = 0
+
+
+class VerificationResult(BaseModel):
+    passed: bool
+    confidence: float
+    action: str  # "accept" | "downgrade_raw_excerpt" | "abstain"
+    reason: str
+    citations: list[str] = Field(default_factory=list)
+
+
+class GatewayResponse(BaseModel):
+    query: str
+    user_id: str
+    route_layer: RouteLayer
+    answer: str
+    citations: list[str] = Field(default_factory=list)
+    blocked: bool = False
+    blocked_reason: Optional[str] = None
+    pii_redacted_count: int = 0
+    indirect_injections_stripped: int = 0
+    verification: Optional[VerificationResult] = None
+    llm_called: bool = False
     latency_ms: float
 
 

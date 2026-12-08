@@ -105,6 +105,7 @@ class RBACRetriever:
         user: UserContext,
         top_k: int = 3,
         min_score: float = 0.05,
+        record_audit: bool = True,
     ) -> RetrievalResponse:
         start = time.perf_counter()
 
@@ -130,14 +131,14 @@ class RBACRetriever:
                 department=doc.department,
                 security_level=doc.security_level,
                 score=score,
-                snippet=doc.content[:120],
+                snippet=doc.content,
             )
             for score, doc in scored[:top_k]
         ]
 
         latency_ms = round((time.perf_counter() - start) * 1000, 3)
 
-        if self._audit_logger is not None:
+        if record_audit and self._audit_logger is not None:
             self._audit_logger.record(
                 AuditLogEntry(
                     timestamp=datetime.now(timezone.utc).isoformat(),

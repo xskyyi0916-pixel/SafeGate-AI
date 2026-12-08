@@ -27,6 +27,6 @@
 ## 3. 四周演进路线
 
 - [x] **Week 1**：Pydantic 数据契约 + 12 份多部门仿真文档 + 检索前 RBAC/ABAC/生命周期过滤 + SQLite 参数化审计日志 + 10 项 `pytest` 安全门禁 + GitHub Actions 云端 CI
-- [ ] **Week 2**：AI 安全防火墙（直接/间接提示词注入拦截 + PII 输出脱敏）+ 三层路由（`<50ms` 缓存 / RAG / 拦截）+ Verifier 防幻觉拒答
+- [x] **Week 2**：AI 安全防火墙（直接/间接提示词注入拦截 + PII 输出脱敏 + Model DoS 长度拦截）+ 三层路由（L1 RBAC 感知缓存 `<50ms` / L2 RBAC-RAG / L3 前置拦截）+ Verifier 防幻觉拒答与原文降级 + 12 项新增 `pytest` 安全门禁（累计 22 项）
 - [ ] **Week 3**：最小权限 Agent 工具层 + LangGraph 高危操作人工审批闭环（Human-in-the-loop）+ 最大步数熔断
 - [ ] **Week 4**：Streamlit 双栏可视化控制台（一键模拟越权与注入攻击）+ 30+ 项 OWASP LLM Top 10 自动化红队评测报告 + 魔搭创空间/Streamlit Cloud 云端上线
