@@ -513,7 +513,7 @@
       if (!drag.active) return;
       const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
       if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
-      cam.yaw += dx * 0.008; cam.pitch = Math.max(-0.2, Math.min(1.35, cam.pitch + dy * 0.008));
+      cam.yaw += dx * 0.008; cam.pitch = Math.max(-0.2, Math.min(1.35, cam.pitch - dy * 0.008));
       drag.x = e.clientX; drag.y = e.clientY;
     });
     canvas.addEventListener("pointerup", e => {
