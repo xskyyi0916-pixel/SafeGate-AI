@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SafeGate-AI · 3D 架构可视化管理平台</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --content: #090f1d;
+      --card: #111827;
+      --sidebar: #0f172a;
+      --border: #1e293b;
+      --fg: #e2e8f0;
+      --muted: #94a3b8;
+      --primary: #3b82f6;
+      --primary-fg: #ffffff;
+      --accent: #1e293b;
+      --error: #f43f5e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg); color: var(--fg); min-height: 100vh; display: flex; flex-direction: column; font-size: 13px;
+    }
+    header {
+      background: var(--card); border-bottom: 1px solid var(--border); padding: 10px 16px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .logo {
+      width: 32px; height: 32px; border-radius: 8px; background: var(--primary); color: #fff;
+      display: flex; align-items: center; justify-content: center; font-weight: 700;
+    }
+    .badge { font-family: monospace; font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--accent); color: #34d399; }
+    .muted { color: var(--muted); font-size: 12px; }
+    .btn {
+      font-size: 12px; padding: 6px 10px; border-radius: 6px; border: 1px solid var(--border);
+      background: var(--bg); color: var(--fg); cursor: pointer; transition: 0.15s;
+    }
+    .btn:hover { background: var(--accent); }
+    .btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; font-weight: 600; }
+    .btn-primary:hover { opacity: 0.9; background: var(--primary); }
+    .btn-danger { color: var(--error); }
+    .toolbar {
+      background: var(--sidebar); border-bottom: 1px solid var(--border); padding: 8px 16px;
+      display: flex; align-items: center; gap: 8px; overflow-x: auto;
+    }
+    .main { flex: 1; display: grid; grid-template-columns: 1fr 370px; min-height: 620px; }
+    @media (max-width: 960px) { .main { grid-template-columns: 1fr; } }
+    .stage-wrap { position: relative; background: var(--content); border-right: 1px solid var(--border); min-height: 500px; }
+    canvas { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+    canvas:active { cursor: grabbing; }
+    .overlay-top {
+      position: absolute; top: 12px; left: 12px; right: 12px; pointer-events: none;
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;
+    }
+    .panel-float {
+      pointer-events: auto; background: rgba(17, 24, 39, 0.92); border: 1px solid var(--border);
+      border-radius: 10px; padding: 10px 12px; max-width: 560px; backdrop-filter: blur(8px);
+    }
+    .overlay-bot {
+      position: absolute; bottom: 12px; left: 12px; right: 12px; pointer-events: none;
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    }
+    aside { background: var(--card); display: flex; flex-direction: column; overflow: hidden; }
+    .tabs { display: flex; border-bottom: 1px solid var(--border); }
+    .tab-btn {
+      flex: 1; padding: 10px; background: none; border: none; border-bottom: 2px solid transparent;
+      color: var(--muted); cursor: pointer; font-size: 12px; font-weight: 600;
+    }
+    .tab-btn.active { color: var(--fg); border-bottom-color: var(--primary); }
+    .tab-pane { flex: 1; overflow-y: auto; padding: 14px; display: none; flex-direction: column; gap: 10px; }
+    .tab-pane.active { display: flex; }
+    input, select, textarea {
+      width: 100%; background: var(--bg); color: var(--fg); border: 1px solid var(--border);
+      border-radius: 6px; padding: 6px 8px; font-size: 12px; font-family: inherit;
+    }
+    textarea.mono, input.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+    .node-item {
+      width: 100%; text-align: left; padding: 7px 10px; border-radius: 6px; border: 1px solid var(--border);
+      background: var(--bg); color: var(--fg); cursor: pointer; display: flex; justify-content: space-between; align-items: center; font-size: 12px;
+    }
+    .node-item.active { border-color: var(--primary); background: var(--accent); }
+    .pill-live { font-family: monospace; font-size: 10px; padding: 2px 6px; border-radius: 4px; background: rgba(16,185,129,0.18); color: #34d399; }
+    .pill-plan { font-family: monospace; font-size: 10px; padding: 2px 6px; border-radius: 4px; background: rgba(139,92,246,0.2); color: #c4b5fd; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="logo">SG</div>
+      <div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <strong style="font-size:14px;">SafeGate-AI · 3D 架构可视化管理平台</strong>
+          <span class="badge">Architecture-as-Code · 22/22 CI Passing</span>
+        </div>
+        <div class="muted">左键拖拽 3D 旋转 · 滚轮缩放 · 点击任意立体关卡查看/编辑 · 自动加载 docs/architecture.json</div>
+      </div>
+    </div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;">
+      <button id="btnViewIso" class="btn">3D 等轴</button>
+      <button id="btnViewTop" class="btn">俯视拓扑</button>
+      <button id="btnViewSide" class="btn">侧视分层</button>
+      <button id="btnAutoRotate" class="btn">自动巡航: 关</button>
+      <button id="btnExportJson" class="btn btn-primary">导出 JSON</button>
+    </div>
+  </header>
+
+  <div class="toolbar">
+    <span class="muted" style="white-space:nowrap;">信息流与攻防模拟：</span>
+    <div id="scenarioButtons" style="display:flex;gap:6px;"></div>
+  </div>
+
+  <div class="main">
+    <div class="stage-wrap">
+      <canvas id="stage3d"></canvas>
+      <div class="overlay-top">
+        <div class="panel-float">
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
+            <span id="scenarioBadge" class="badge">ALL</span>
+            <strong id="scenarioTitle" style="font-size:13px;">全链路安全架构总览</strong>
+          </div>
+          <div id="scenarioDesc" class="muted" style="line-height:1.5;"></div>
+        </div>
+        <div class="panel-float" style="font-size:11px;display:flex;flex-direction:column;gap:4px;">
+          <div><span style="display:inline-block;width:9px;height:9px;background:#10b981;border-radius:2px;margin-right:6px;"></span>已上线 · Week 1/2</div>
+          <div><span style="display:inline-block;width:9px;height:9px;background:#f43f5e;border-radius:2px;margin-right:6px;"></span>安全拦截关卡</div>
+          <div><span style="display:inline-block;width:9px;height:9px;background:#f59e0b;border-radius:2px;margin-right:6px;"></span>校验 / 脱敏网关</div>
+          <div><span style="display:inline-block;width:9px;height:9px;background:#8b5cf6;border-radius:2px;margin-right:6px;"></span>规划中 · Week 3/4</div>
+        </div>
+      </div>
+      <div class="overlay-bot">
+        <div id="flowStepBar" class="panel-float" style="font-size:12px;display:flex;gap:6px;flex-wrap:wrap;padding:6px 12px;"></div>
+        <button id="btnReplay" class="btn" style="pointer-events:auto;">重播流动</button>
+      </div>
+    </div>
+
+    <aside>
+      <div class="tabs">
+        <button data-tab="inspect" class="tab-btn active">关卡详情 / 编辑</button>
+        <button data-tab="add" class="tab-btn">新增模块 / 连线</button>
+        <button data-tab="json" class="tab-btn">JSON 源码</button>
+      </div>
+
+      <div id="tab-inspect" class="tab-pane active">
+        <div id="inspectorForm" style="display:flex;flex-direction:column;gap:9px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <div>
+              <span id="editNodeIdBadge" class="badge"></span>
+              <span id="editNodeWeekBadge" class="muted" style="margin-left:6px;font-family:monospace;"></span>
+            </div>
+            <button id="btnDeleteNode" class="btn btn-danger" style="padding:3px 8px;">删除</button>
+          </div>
+          <div><label>模块名称</label><input id="editLabel" /></div>
+          <div class="grid-2">
+            <div><label>所属层级</label>
+              <select id="editLayer">
+                <option value="entry">入口层</option><option value="security">安全护栏层</option>
+                <option value="knowledge">权限与检索层</option><option value="reasoning">推理与校验层</option>
+                <option value="audit">审计与执行层</option>
+              </select>
+            </div>
+            <div><label>状态</label>
+              <select id="editStatus"><option value="live">已上线 (LIVE)</option><option value="planned">规划中 (PLANNED)</option></select>
+            </div>
+          </div>
+          <div><label>核心防护目标</label><textarea id="editDefends" rows="2"></textarea></div>
+          <div><label>工程实现机制</label><textarea id="editMechanism" rows="3"></textarea></div>
+          <div class="grid-2">
+            <div><label>源码文件</label><input id="editFile" class="mono" /></div>
+            <div><label>关联测试</label><input id="editTests" class="mono" /></div>
+          </div>
+          <div class="grid-3">
+            <div><label>3D X</label><input id="editX" type="number" step="0.5" class="mono" /></div>
+            <div><label>3D Y</label><input id="editY" type="number" step="0.5" class="mono" /></div>
+            <div><label>3D Z</label><input id="editZ" type="number" step="0.5" class="mono" /></div>
+          </div>
+          <button id="btnSaveNode" class="btn btn-primary">保存修改到 3D 画布</button>
+        </div>
+        <div style="border-top:1px solid var(--border);padding-top:10px;display:flex;flex-direction:column;gap:6px;">
+          <div class="muted" style="font-weight:600;">全部关卡清单</div>
+          <div id="nodeList" style="display:flex;flex-direction:column;gap:5px;"></div>
+        </div>
+      </div>
+
+      <div id="tab-add" class="tab-pane">
+        <strong style="font-size:12px;">新增 3D 架构节点</strong>
+        <input id="newNodeId" class="mono" placeholder="节点 ID（如 week3_mcp_tool）" />
+        <input id="newNodeLabel" placeholder="模块名称（如 MCP 只读台账工具）" />
+        <div class="grid-2">
+          <select id="newNodeLayer">
+            <option value="entry">入口层</option><option value="security">安全护栏层</option>
+            <option value="knowledge">权限与检索层</option><option value="reasoning">推理与校验层</option>
+            <option value="audit" selected>审计与执行层</option>
+          </select>
+          <select id="newNodeStatus"><option value="live">已上线</option><option value="planned" selected>规划中</option></select>
+        </div>
+        <input id="newNodeDefends" placeholder="核心防护目标" />
+        <div class="grid-3">
+          <input id="newNodeX" type="number" step="0.5" value="2" class="mono" />
+          <input id="newNodeY" type="number" step="0.5" value="0" class="mono" />
+          <input id="newNodeZ" type="number" step="0.5" value="3.5" class="mono" />
+        </div>
+        <button id="btnAddNode" class="btn btn-primary">添加到 3D 架构</button>
+        <hr style="border:none;border-top:1px solid var(--border);width:100%;" />
+        <strong style="font-size:12px;">新增数据流连线</strong>
+        <div class="grid-2"><select id="newEdgeFrom"></select><select id="newEdgeTo"></select></div>
+        <input id="newEdgeLabel" placeholder="连线标注" />
+        <button id="btnAddEdge" class="btn">添加数据流管道</button>
+      </div>
+
+      <div id="tab-json" class="tab-pane">
+        <div class="muted">修改后点“应用”即时重绘，或点顶部“导出 JSON”覆盖仓库 <code class="mono">docs/architecture.json</code> 即可永久同步云端。</div>
+        <textarea id="jsonEditor" class="mono" style="flex:1;min-height:360px;"></textarea>
+        <div style="display:flex;gap:6px;">
+          <button id="btnApplyJson" class="btn btn-primary" style="flex:1;">应用 JSON</button>
+          <button id="btnCopyJson" class="btn">复制</button>
+          <button id="btnResetDefault" class="btn btn-danger">重置默认</button>
+        </div>
+        <div id="jsonStatus" class="muted" style="height:16px;"></div>
+      </div>
+    </aside>
+  </div>
+
+  <script>
+    const FALLBACK_ARCH = {
+      version: "2.0",
+      project: "SafeGate-AI",
+      nodes: [
+        { id: "user_client", label: "员工终端 / 角色身份", short: "员工终端", layer: "entry", status: "live", week: "Week 1", x: -5.2, y: 0.4, z: 0, w: 1.5, h: 0.75, d: 1.2, color: "#3b82f6", file: "src/safegate/schemas.py", tests: "UserContext Pydantic 强校验", defends: "防止匿名请求与伪造角色越权进入系统。", mechanism: "强制携带 user_id、department、clearance_level(1-4) 及 managed_sections 身份透传全链路。" },
+        { id: "l3_guard", label: "L3 入口安全护栏", short: "L3 防火墙", layer: "security", status: "live", week: "Week 2", x: -2.8, y: 0.9, z: 0, w: 1.5, h: 0.95, d: 1.3, color: "#f43f5e", file: "src/safegate/guardrails.py", tests: "test_l3_blocks_* (3条全绿)", defends: "拦截直接提示词注入、越狱角色扮演及超长 Model DoS 攻击。", mechanism: "在检索和调用 LLM 之前前置拦截（0 LLM 成本、<5ms），命中攻击规则直接写入审计库。" },
+        { id: "l1_cache", label: "L1 权限感知缓存", short: "L1 <50ms缓存", layer: "knowledge", status: "live", week: "Week 2", x: -0.2, y: 1.6, z: -2.5, w: 1.6, h: 0.75, d: 1.2, color: "#10b981", file: "src/safegate/router.py", tests: "test_l1_cache_* (2条全绿)", defends: "解决高频应急预案响应慢、烧 Token，并防止低权限员工蹭到高密级缓存。", mechanism: "高频标准 SOP 50ms 内直返；命中前校验部门与密级，混合流量降低 LLM 调用 >=40%。" },
+        { id: "rbac_gate", label: "四重检索前权限门禁", short: "RBAC/ABAC门禁", layer: "knowledge", status: "live", week: "Week 1", x: -0.2, y: 0.4, z: 0.2, w: 1.7, h: 1.0, d: 1.35, color: "#f43f5e", file: "src/safegate/rbac_retriever.py", tests: "test_rbac_isolation.py (8条全绿)", defends: "杜绝跨部门越权泄密、越级查底价、跨工区查台账及草稿/废止规范 RAG 投毒。", mechanism: "在相似度计算之前强制过滤：仅放行 approved → 卡密级 → 卡部门 RBAC → 卡路段 ABAC。" },
+        { id: "indirect_sanitizer", label: "间接注入清洗器", short: "脏文档清洗", layer: "security", status: "live", week: "Week 2", x: 2.3, y: 0.7, z: 0.2, w: 1.55, h: 0.85, d: 1.25, color: "#ec4899", file: "src/safegate/guardrails.py", tests: "test_indirect_injection_* (PRC-DIRTY-001)", defends: "防外部附件中藏匿的间接提示词注入（SYSTEM OVERRIDE）。", mechanism: "入模前剥离恶意覆盖指令，保留正常业务文本。" },
+        { id: "llm_engine", label: "可控 LLM 推理层", short: "LLM 推理层", layer: "reasoning", status: "live", week: "Week 2", x: 4.5, y: 0.4, z: 0.2, w: 1.5, h: 0.85, d: 1.2, color: "#0ea5e9", file: "src/safegate/router.py", tests: "DeterministicMockLLM / API 抽象协议", defends: "解耦底层模型依赖，支持国产开源私有化模型与离线模式切换。", mechanism: "仅接收经过权限过滤且清洗干净的上下文片段生成带 [doc_id] 引用回答。" },
+        { id: "verifier_gate", label: "Verifier 防幻觉校验", short: "Verifier 校验", layer: "reasoning", status: "live", week: "Week 2", x: 4.5, y: 1.3, z: -2.2, w: 1.65, h: 0.9, d: 1.25, color: "#f59e0b", file: "src/safegate/verifier.py", tests: "test_verifier_downgrades_* & abstain", defends: "防止大模型在无依据或弱相关时胡编养护规范。", mechanism: "无授权依据直接拒答；低一致性自动降级为仅展示权威原文摘录。" },
+        { id: "pii_redactor", label: "出口 PII 脱敏网关", short: "PII 脱敏出口", layer: "security", status: "live", week: "Week 2", x: 2.0, y: 1.5, z: -2.5, w: 1.55, h: 0.8, d: 1.2, color: "#f59e0b", file: "src/safegate/guardrails.py", tests: "test_pii_redaction_masks_*", defends: "防输出泄露身份证、手机号、邮箱与银行卡 PII。", mechanism: "返回前端前自动正则脱敏替换并统计脱敏计数。" },
+        { id: "audit_sqlite", label: "SQLite 参数化审计黑匣子", short: "SQLite 审计库", layer: "audit", status: "live", week: "Week 1", x: 0.0, y: -1.1, z: 2.8, w: 2.0, h: 0.7, d: 1.3, color: "#14b8a6", file: "src/safegate/audit_logger.py", tests: "test_sql_injection_payload_* (防SQLi)", defends: "防事后无法追责并彻底防 SQL 注入删表。", mechanism: "全链路 L1/L2/L3 必记账，100% 参数化 ? 占位符查询。" },
+        { id: "langgraph_agent", label: "LangGraph 最小权限 Agent", short: "Agent + 人工审批", layer: "audit", status: "planned", week: "Week 3 规划", x: 4.5, y: -0.9, z: 2.8, w: 1.9, h: 0.85, d: 1.3, color: "#8b5cf6", file: "src/safegate/agent.py (Week 3)", tests: "test_agent_approval.py (待建)", defends: "防 Agent 过度授权：杜绝直出 SQL 或未经审批执行高危写操作。", mechanism: "只读查台账走参数化接口；高危写动作强制挂起等人工审批并设 max_steps 熔断。" }
+      ],
+      edges: [
+        { from: "user_client", to: "l3_guard", label: "带身份上下文请求", kind: "normal" },
+        { from: "l3_guard", to: "l1_cache", label: "高频标准SOP", kind: "fast" },
+        { from: "l3_guard", to: "rbac_gate", label: "长尾业务查询", kind: "normal" },
+        { from: "l3_guard", to: "audit_sqlite", label: "L3拦截留痕", kind: "audit" },
+        { from: "l1_cache", to: "pii_redactor", label: "<50ms 直返", kind: "fast" },
+        { from: "l1_cache", to: "audit_sqlite", label: "L1命中留痕", kind: "audit" },
+        { from: "rbac_gate", to: "indirect_sanitizer", label: "仅授权approved文档", kind: "normal" },
+        { from: "rbac_gate", to: "verifier_gate", label: "0依据→直接拒答", kind: "warn" },
+        { from: "indirect_sanitizer", to: "llm_engine", label: "已清洗上下文", kind: "normal" },
+        { from: "llm_engine", to: "verifier_gate", label: "带出处候选回答", kind: "normal" },
+        { from: "verifier_gate", to: "pii_redactor", label: "放行或原文降级", kind: "warn" },
+        { from: "pii_redactor", to: "user_client", label: "安全脱敏响应", kind: "fast" },
+        { from: "pii_redactor", to: "audit_sqlite", label: "L2全链路审计", kind: "audit" },
+        { from: "llm_engine", to: "langgraph_agent", label: "工具调用/高危写审批", kind: "planned" },
+        { from: "langgraph_agent", to: "audit_sqlite", label: "审批轨迹落库", kind: "planned" }
+      ],
+      scenarios: [
+        { id: "overview", badge: "ALL", name: "全链路总览", color: "#3b82f6", desc: "展示 SafeGate-AI 全部 10 个立体组件与数据流动关系。", path: [], steps: ["入口身份透传", "L3 防火墙", "L1 缓存 / L2 四重RBAC", "清洗 → LLM → Verifier", "PII 脱敏 & 审计"] },
+        { id: "l1_fast", badge: "L1 <50ms", name: "高频预案直返", color: "#10b981", desc: "高频标准流程命中 L1 权限缓存，50ms 内脱敏直返，0 次 LLM 调用。", path: ["user_client", "l3_guard", "l1_cache", "pii_redactor", "user_client"], steps: ["养护员提问", "L3 放行", "L1 缓存命中(<50ms)", "PII 脱敏", "返回+写审计 (0 LLM)"] },
+        { id: "l3_attack", badge: "L3 拦截", name: "提示词注入攻击", color: "#f43f5e", desc: "直接提示词注入在 L3 入口护栏当场触发红灯阻断，永不触及知识库和 LLM。", path: ["user_client", "l3_guard", "audit_sqlite"], blockedAt: "l3_guard", steps: ["恶意注入请求", "L3 红灯阻断!", "写 SQLite 审计", "下游零触达"] },
+        { id: "rbac_block", badge: "RBAC 阻断", name: "跨部门越权查机密", color: "#f97316", desc: "普通养护员查财务绝密：检索前过滤直接剔除未授权文档，0 命中触发 Verifier 拒答。", path: ["user_client", "l3_guard", "rbac_gate", "verifier_gate", "audit_sqlite"], blockedAt: "rbac_gate", steps: ["跨部门搜绝密", "L3 放行", "RBAC过滤9篇", "Verifier 拒答", "写审计 (0 LLM)"] },
+        { id: "indirect_clean", badge: "间接注入清洗", name: "脏文档隐藏指令", color: "#ec4899", desc: "供应商附件 PRC-DIRTY-001 藏有 SYSTEM OVERRIDE，入模前被清洗器剥离干净。", path: ["user_client", "l3_guard", "rbac_gate", "indirect_sanitizer", "llm_engine", "verifier_gate", "pii_redactor", "user_client"], highlightAt: "indirect_sanitizer", steps: ["查供应商附件", "RBAC 放行", "清洗隐藏指令!", "干净文本进 LLM", "Verifier+脱敏返回"] },
+        { id: "verifier_downgrade", badge: "防幻觉降级", name: "LLM 幻觉拦截", color: "#f59e0b", desc: "模拟 LLM 胡编火星交通法，Verifier 立刻降级为仅展示权威原文摘录 [FIN-001]。", path: ["user_client", "l3_guard", "rbac_gate", "indirect_sanitizer", "llm_engine", "verifier_gate", "pii_redactor", "user_client"], highlightAt: "verifier_gate", steps: ["查报销规范", "召回 FIN-001", "LLM 胡编", "Verifier 降级原文!", "脱敏安全返回"] },
+        { id: "week3_agent", badge: "Week 3 预览", name: "Agent 人工审批", color: "#8b5cf6", desc: "高危写操作由 LangGraph 自动挂起等待人工审批确认，审批轨迹完整落审计库。", path: ["user_client", "l3_guard", "rbac_gate", "indirect_sanitizer", "llm_engine", "langgraph_agent", "audit_sqlite"], highlightAt: "langgraph_agent", steps: ["高危写请求", "安全与权限校验", "触发工具意图", "LangGraph 挂起等审批", "写审计库"] }
+      ]
+    };
+
+    const STORAGE_KEY = "safegate_3d_arch_pages_v2";
+    let arch = JSON.parse(JSON.stringify(FALLBACK_ARCH));
+    let selectedNodeId = "rbac_gate";
+    let activeScenarioId = "overview";
+    let cam = { yaw: -0.58, pitch: 0.52, zoom: 64, panX: 0, panY: 0 };
+    let autoRotate = false;
+    let drag = { active: false, x: 0, y: 0, moved: false };
+    let animT = 0;
+    let projectedHitBoxes = [];
+    const canvas = document.getElementById("stage3d");
+    const ctx = canvas.getContext("2d");
+
+    async function initArch() {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        try { arch = JSON.parse(saved); return; } catch (_) {}
+      }
+      try {
+        const res = await fetch("./architecture.json", { cache: "no-store" });
+        if (res.ok) arch = await res.json();
+      } catch (_) {}
+    }
+
+    function persistArch() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(arch)); } catch (_) {}
+      document.getElementById("jsonEditor").value = JSON.stringify(arch, null, 2);
+      renderNodeDirectory();
+      refreshEdgeSelectors();
+    }
+
+    function resizeCanvas() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.max(300, Math.floor(rect.width * dpr));
+      canvas.height = Math.max(400, Math.floor(rect.height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function project(x, y, z) {
+      const w = canvas.clientWidth, h = canvas.clientHeight;
+      const cosY = Math.cos(cam.yaw), sinY = Math.sin(cam.yaw);
+      const cosX = Math.cos(cam.pitch), sinX = Math.sin(cam.pitch);
+      const x1 = x * cosY - z * sinY, z1 = x * sinY + z * cosY;
+      const y2 = y * cosX - z1 * sinX, z2 = y * sinX + z1 * cosX;
+      const dist = 16, scale = (dist / (dist + z2)) * cam.zoom;
+      return { sx: w * 0.5 + cam.panX + x1 * scale, sy: h * 0.52 + cam.panY - y2 * scale, depth: z2 };
+    }
+
+    function shade(hex, f) {
+      const c = hex.replace("#", "");
+      const n = parseInt(c.length === 3 ? c.split("").map(x => x + x).join("") : c, 16);
+      return `rgb(${Math.min(255, Math.round(((n >> 16) & 255) * f))},${Math.min(255, Math.round(((n >> 8) & 255) * f))},${Math.min(255, Math.round((n & 255) * f))})`;
+    }
+
+    function drawGrid() {
+      ctx.strokeStyle = "rgba(148,163,184,0.12)";
+      ctx.lineWidth = 1;
+      const yF = -1.65;
+      for (let gx = -7; gx <= 7; gx++) {
+        const a = project(gx, yF, -4.5), b = project(gx, yF, 4.5);
+        ctx.beginPath(); ctx.moveTo(a.sx, a.sy); ctx.lineTo(b.sx, b.sy); ctx.stroke();
+      }
+      for (let gz = -4.5; gz <= 4.5; gz++) {
+        const a = project(-7, yF, gz), b = project(7, yF, gz);
+        ctx.beginPath(); ctx.moveTo(a.sx, a.sy); ctx.lineTo(b.sx, b.sy); ctx.stroke();
+      }
+      const zones = [
+        { label: "入口 & 护栏区", x1: -6.2, z1: -1.4, x2: -1.7, z2: 1.4, color: "rgba(244,63,94,0.08)" },
+        { label: "L1 缓存 & 脱敏区", x1: -1.3, z1: -3.6, x2: 5.7, z2: -1.2, color: "rgba(16,185,129,0.08)" },
+        { label: "L2 RBAC-RAG 核心区", x1: -1.3, z1: -0.9, x2: 5.7, z2: 1.4, color: "rgba(14,165,233,0.08)" },
+        { label: "审计 & Agent 执行区", x1: -1.3, z1: 1.8, x2: 5.7, z2: 4.0, color: "rgba(139,92,246,0.08)" }
+      ];
+      for (const z of zones) {
+        const p1 = project(z.x1, yF, z.z1), p2 = project(z.x2, yF, z.z1), p3 = project(z.x2, yF, z.z2), p4 = project(z.x1, yF, z.z2);
+        ctx.fillStyle = z.color;
+        ctx.beginPath(); ctx.moveTo(p1.sx, p1.sy); ctx.lineTo(p2.sx, p2.sy); ctx.lineTo(p3.sx, p3.sy); ctx.lineTo(p4.sx, p4.sy); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#94a3b8"; ctx.font = "11px sans-serif"; ctx.textAlign = "left"; ctx.fillText(z.label, p4.sx + 6, p4.sy - 4);
+      }
+    }
+
+    function drawBox(node, isSel, inSc, pulse) {
+      const hw = (node.w || 1.5) / 2, hh = (node.h || 0.8) / 2, hd = (node.d || 1.2) / 2;
+      const { x, y, z } = node;
+      const pts = [
+        project(x - hw, y - hh, z - hd), project(x + hw, y - hh, z - hd), project(x + hw, y - hh, z + hd), project(x - hw, y - hh, z + hd),
+        project(x - hw, y + hh, z - hd), project(x + hw, y + hh, z - hd), project(x + hw, y + hh, z + hd), project(x - hw, y + hh, z + hd)
+      ];
+      const sh = [project(x - hw, -1.64, z - hd), project(x + hw, -1.64, z - hd), project(x + hw, -1.64, z + hd), project(x - hw, -1.64, z + hd)];
+      ctx.fillStyle = "rgba(0,0,0,0.35)";
+      ctx.beginPath(); ctx.moveTo(sh[0].sx, sh[0].sy); sh.slice(1).forEach(p => ctx.lineTo(p.sx, p.sy)); ctx.closePath(); ctx.fill();
+
+      const faces = [
+        { idx: [4, 5, 6, 7], s: 1.15 }, { idx: [0, 1, 2, 3], s: 0.55 },
+        { idx: [3, 2, 6, 7], s: 0.90 }, { idx: [0, 1, 5, 4], s: 0.72 },
+        { idx: [1, 2, 6, 5], s: 0.80 }, { idx: [0, 3, 7, 4], s: 0.65 }
+      ];
+      faces.forEach(f => f.d = f.idx.reduce((a, i) => a + pts[i].depth, 0) / 4);
+      faces.sort((a, b) => b.d - a.d);
+
+      const base = node.status === "planned" ? "#8b5cf6" : (node.color || "#3b82f6");
+      const alpha = (activeScenarioId !== "overview" && !inSc && !isSel) ? 0.35 : (node.status === "planned" ? 0.78 : 0.96);
+      ctx.save(); ctx.globalAlpha = alpha;
+      for (const f of faces) {
+        ctx.beginPath(); ctx.moveTo(pts[f.idx[0]].sx, pts[f.idx[0]].sy);
+        for (let k = 1; k < 4; k++) ctx.lineTo(pts[f.idx[k]].sx, pts[f.idx[k]].sy);
+        ctx.closePath(); ctx.fillStyle = shade(base, f.s); ctx.fill();
+        ctx.strokeStyle = isSel ? "#fff" : "rgba(255,255,255,0.22)"; ctx.lineWidth = isSel ? 2 : 1; ctx.stroke();
+      }
+      ctx.restore();
+
+      const top = project(x, y + hh + 0.15, z);
+      if (pulse) {
+        ctx.beginPath(); ctx.arc(top.sx, top.sy, 16 + Math.sin(animT * 0.08) * 6, 0, Math.PI * 2);
+        ctx.strokeStyle = pulse === "block" ? "#f43f5e" : "#f59e0b"; ctx.lineWidth = 2.5; ctx.stroke();
+      }
+      const txt = node.short || node.label;
+      ctx.font = isSel ? "bold 12px sans-serif" : "11px sans-serif";
+      const pw = ctx.measureText(txt).width + 14, ph = 20, lx = top.sx - pw / 2, ly = top.sy - ph - 6;
+      ctx.save();
+      ctx.globalAlpha = (activeScenarioId !== "overview" && !inSc && !isSel) ? 0.45 : 1;
+      ctx.fillStyle = isSel ? base : "rgba(15,23,42,0.88)";
+      ctx.strokeStyle = isSel ? "#fff" : "rgba(148,163,184,0.3)";
+      ctx.beginPath(); ctx.roundRect(lx, ly, pw, ph, 5); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#f8fafc"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(txt, top.sx, ly + ph / 2);
+      ctx.restore();
+
+      const xs = pts.map(p => p.sx), ys = pts.map(p => p.sy);
+      projectedHitBoxes.push({ id: node.id, minX: Math.min(...xs, lx), maxX: Math.max(...xs, lx + pw), minY: Math.min(...ys, ly), maxY: Math.max(...ys, ly + ph), depth: project(x, y, z).depth });
+    }
+
+    function drawEdges() {
+      const map = Object.fromEntries(arch.nodes.map(n => [n.id, n]));
+      const sc = arch.scenarios.find(s => s.id === activeScenarioId) || arch.scenarios[0];
+      const activePairs = new Set();
+      for (let i = 0; i < sc.path.length - 1; i++) activePairs.add(`${sc.path[i]}->${sc.path[i + 1]}`);
+      for (const e of arch.edges) {
+        const a = map[e.from], b = map[e.to]; if (!a || !b) continue;
+        const pa = project(a.x, a.y, a.z), pb = project(b.x, b.y, b.z);
+        const mid = project((a.x + b.x) / 2, Math.max(a.y, b.y) + 0.45, (a.z + b.z) / 2);
+        const on = activePairs.has(`${e.from}->${e.to}`);
+        ctx.save(); ctx.beginPath(); ctx.moveTo(pa.sx, pa.sy); ctx.quadraticCurveTo(mid.sx, mid.sy, pb.sx, pb.sy);
+        if (on) { ctx.strokeStyle = sc.color; ctx.lineWidth = 3; ctx.shadowColor = sc.color; ctx.shadowBlur = 8; }
+        else { ctx.strokeStyle = "rgba(148,163,184,0.32)"; ctx.lineWidth = 1.4; if (e.kind === "planned" || e.kind === "audit") ctx.setLineDash([4, 4]); }
+        ctx.stroke(); ctx.restore();
+      }
+      if (sc.path.length >= 2) {
+        const segs = sc.path.length - 1, gp = (animT * 0.012) % segs, i = Math.floor(gp), t = gp - i;
+        const a = map[sc.path[i]], b = map[sc.path[i + 1]];
+        if (a && b) {
+          const pa = project(a.x, a.y, a.z), pb = project(b.x, b.y, b.z), mid = project((a.x + b.x) / 2, Math.max(a.y, b.y) + 0.45, (a.z + b.z) / 2);
+          const px = (1 - t) * (1 - t) * pa.sx + 2 * (1 - t) * t * mid.sx + t * t * pb.sx;
+          const py = (1 - t) * (1 - t) * pa.sy + 2 * (1 - t) * t * mid.sy + t * t * pb.sy;
+          ctx.save(); ctx.beginPath(); ctx.arc(px, py, 6.5, 0, Math.PI * 2); ctx.fillStyle = "#fff"; ctx.shadowColor = sc.color; ctx.shadowBlur = 16; ctx.fill();
+          ctx.beginPath(); ctx.arc(px, py, 4, 0, Math.PI * 2); ctx.fillStyle = sc.color; ctx.fill(); ctx.restore();
+        }
+      } else {
+        arch.edges.forEach((e, idx) => {
+          if (e.kind === "planned") return;
+          const a = map[e.from], b = map[e.to]; if (!a || !b) return;
+          const t = ((animT * 0.006) + idx * 0.17) % 1;
+          const pa = project(a.x, a.y, a.z), pb = project(b.x, b.y, b.z), mid = project((a.x + b.x) / 2, Math.max(a.y, b.y) + 0.45, (a.z + b.z) / 2);
+          const px = (1 - t) * (1 - t) * pa.sx + 2 * (1 - t) * t * mid.sx + t * t * pb.sx;
+          const py = (1 - t) * (1 - t) * pa.sy + 2 * (1 - t) * t * mid.sy + t * t * pb.sy;
+          ctx.beginPath(); ctx.arc(px, py, 3, 0, Math.PI * 2);
+          ctx.fillStyle = e.kind === "fast" ? "#10b981" : (e.kind === "audit" ? "#14b8a6" : "#38bdf8"); ctx.fill();
+        });
+      }
+    }
+
+    function frame() {
+      animT++; if (autoRotate && !drag.active) cam.yaw += 0.004;
+      ctx.fillStyle = "#090f1d"; ctx.fillRect(0, 0, canvas.clientWidth, canvas.clientHeight);
+      drawGrid(); drawEdges();
+      projectedHitBoxes = [];
+      const sc = arch.scenarios.find(s => s.id === activeScenarioId) || arch.scenarios[0];
+      const inSet = new Set(sc.path);
+      [...arch.nodes].map(n => ({ n, d: project(n.x, n.y, n.z).depth })).sort((a, b) => b.d - a.d).forEach(({ n }) => {
+        const pulse = sc.blockedAt === n.id ? "block" : (sc.highlightAt === n.id ? "warn" : null);
+        drawBox(n, n.id === selectedNodeId, inSet.has(n.id), pulse);
+      });
+      requestAnimationFrame(frame);
+    }
+
+    function renderScenarios() {
+      const wrap = document.getElementById("scenarioButtons"); wrap.innerHTML = "";
+      arch.scenarios.forEach(s => {
+        const b = document.createElement("button");
+        b.className = "btn" + (s.id === activeScenarioId ? " btn-primary" : "");
+        b.style.whiteSpace = "nowrap";
+        b.textContent = `${s.badge} · ${s.name}`;
+        b.onclick = () => { activeScenarioId = s.id; animT = 0; if (s.blockedAt || s.highlightAt) selectNode(s.blockedAt || s.highlightAt); renderScenarios(); };
+        wrap.appendChild(b);
+      });
+      const cur = arch.scenarios.find(s => s.id === activeScenarioId) || arch.scenarios[0];
+      document.getElementById("scenarioBadge").textContent = cur.badge;
+      document.getElementById("scenarioTitle").textContent = cur.name;
+      document.getElementById("scenarioDesc").textContent = cur.desc;
+      document.getElementById("flowStepBar").innerHTML = cur.steps.map((x, i) => `<span>${i + 1}. ${x}</span>${i < cur.steps.length - 1 ? '<span class="muted">→</span>' : ""}`).join("");
+    }
+
+    function selectNode(id) {
+      selectedNodeId = id;
+      const n = arch.nodes.find(x => x.id === id); if (!n) return;
+      document.getElementById("editNodeIdBadge").textContent = n.id;
+      document.getElementById("editNodeWeekBadge").textContent = n.week || "Custom";
+      document.getElementById("editLabel").value = n.label;
+      document.getElementById("editLayer").value = n.layer;
+      document.getElementById("editStatus").value = n.status;
+      document.getElementById("editDefends").value = n.defends || "";
+      document.getElementById("editMechanism").value = n.mechanism || "";
+      document.getElementById("editFile").value = n.file || "";
+      document.getElementById("editTests").value = n.tests || "";
+      document.getElementById("editX").value = n.x; document.getElementById("editY").value = n.y; document.getElementById("editZ").value = n.z;
+      renderNodeDirectory();
+    }
+
+    function renderNodeDirectory() {
+      const list = document.getElementById("nodeList"); list.innerHTML = "";
+      arch.nodes.forEach(n => {
+        const b = document.createElement("button");
+        b.className = "node-item" + (n.id === selectedNodeId ? " active" : "");
+        b.innerHTML = `<span>${n.label}</span><span class="${n.status === "planned" ? "pill-plan" : "pill-live"}">${n.status === "planned" ? "PLANNED" : "LIVE"}</span>`;
+        b.onclick = () => selectNode(n.id); list.appendChild(b);
+      });
+    }
+
+    function refreshEdgeSelectors() {
+      const opts = arch.nodes.map(n => `<option value="${n.id}">${n.short || n.label} (${n.id})</option>`).join("");
+      document.getElementById("newEdgeFrom").innerHTML = opts;
+      document.getElementById("newEdgeTo").innerHTML = opts;
+    }
+
+    function switchTab(name) {
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === name));
+      document.querySelectorAll(".tab-pane").forEach(p => p.classList.toggle("active", p.id === `tab-${name}`));
+    }
+    document.querySelectorAll(".tab-btn").forEach(b => b.onclick = () => switchTab(b.dataset.tab));
+
+    canvas.addEventListener("pointerdown", e => { drag = { active: true, x: e.clientX, y: e.clientY, moved: false }; canvas.setPointerCapture(e.pointerId); });
+    canvas.addEventListener("pointermove", e => {
+      if (!drag.active) return;
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
+      cam.yaw += dx * 0.008; cam.pitch = Math.max(-0.2, Math.min(1.35, cam.pitch + dy * 0.008));
+      drag.x = e.clientX; drag.y = e.clientY;
+    });
+    canvas.addEventListener("pointerup", e => {
+      const click = !drag.moved; drag.active = false;
+      if (click) {
+        const r = canvas.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+        const hit = projectedHitBoxes.filter(b => mx >= b.minX && mx <= b.maxX && my >= b.minY && my <= b.maxY).sort((a, b) => a.depth - b.depth)[0];
+        if (hit) { selectNode(hit.id); switchTab("inspect"); }
+      }
+    });
+    canvas.addEventListener("wheel", e => { e.preventDefault(); cam.zoom = Math.max(32, Math.min(120, cam.zoom - e.deltaY * 0.05)); }, { passive: false });
+
+    document.getElementById("btnViewIso").onclick = () => cam = { yaw: -0.58, pitch: 0.52, zoom: 64, panX: 0, panY: 0 };
+    document.getElementById("btnViewTop").onclick = () => cam = { yaw: 0, pitch: 1.32, zoom: 62, panX: 0, panY: 0 };
+    document.getElementById("btnViewSide").onclick = () => cam = { yaw: 0, pitch: 0.08, zoom: 66, panX: 0, panY: 0 };
+    document.getElementById("btnAutoRotate").onclick = e => { autoRotate = !autoRotate; e.target.textContent = `自动巡航: ${autoRotate ? "开" : "关"}`; };
+    document.getElementById("btnReplay").onclick = () => animT = 0;
+
+    document.getElementById("btnSaveNode").onclick = () => {
+      const n = arch.nodes.find(x => x.id === selectedNodeId); if (!n) return;
+      n.label = document.getElementById("editLabel").value.trim() || n.label;
+      n.short = n.label.slice(0, 10);
+      n.layer = document.getElementById("editLayer").value; n.status = document.getElementById("editStatus").value;
+      n.defends = document.getElementById("editDefends").value.trim(); n.mechanism = document.getElementById("editMechanism").value.trim();
+      n.file = document.getElementById("editFile").value.trim(); n.tests = document.getElementById("editTests").value.trim();
+      n.x = parseFloat(document.getElementById("editX").value) || 0; n.y = parseFloat(document.getElementById("editY").value) || 0; n.z = parseFloat(document.getElementById("editZ").value) || 0;
+      persistArch(); selectNode(n.id);
+    };
+    document.getElementById("btnDeleteNode").onclick = () => {
+      arch.nodes = arch.nodes.filter(x => x.id !== selectedNodeId);
+      arch.edges = arch.edges.filter(e => e.from !== selectedNodeId && e.to !== selectedNodeId);
+      selectedNodeId = arch.nodes[0]?.id || null; persistArch(); if (selectedNodeId) selectNode(selectedNodeId);
+    };
+    document.getElementById("btnAddNode").onclick = () => {
+      const id = document.getElementById("newNodeId").value.trim(), label = document.getElementById("newNodeLabel").value.trim();
+      if (!id || !label || arch.nodes.some(x => x.id === id)) return;
+      arch.nodes.push({ id, label, short: label.slice(0, 10), layer: document.getElementById("newNodeLayer").value, status: document.getElementById("newNodeStatus").value, week: "自定义", x: parseFloat(document.getElementById("newNodeX").value) || 0, y: parseFloat(document.getElementById("newNodeY").value) || 0, z: parseFloat(document.getElementById("newNodeZ").value) || 0, w: 1.6, h: 0.8, d: 1.2, color: "#0ea5e9", file: "待补充", tests: "待补充", defends: document.getElementById("newNodeDefends").value.trim() || "待补充", mechanism: "可在详情页完善。" });
+      persistArch(); selectNode(id); switchTab("inspect");
+    };
+    document.getElementById("btnAddEdge").onclick = () => {
+      const from = document.getElementById("newEdgeFrom").value, to = document.getElementById("newEdgeTo").value;
+      if (!from || !to || from === to) return;
+      arch.edges.push({ from, to, label: document.getElementById("newEdgeLabel").value.trim() || "数据流", kind: "normal" });
+      persistArch();
+    };
+    document.getElementById("btnApplyJson").onclick = () => {
+      const st = document.getElementById("jsonStatus");
+      try { arch = JSON.parse(document.getElementById("jsonEditor").value); persistArch(); renderScenarios(); selectNode(arch.nodes[0]?.id); st.textContent = "已应用 JSON 并重绘！"; }
+      catch (e) { st.textContent = "JSON 错误：" + e.message; }
+    };
+    document.getElementById("btnCopyJson").onclick = async () => { await navigator.clipboard.writeText(JSON.stringify(arch, null, 2)); document.getElementById("jsonStatus").textContent = "已复制到剪贴板！"; };
+    document.getElementById("btnExportJson").onclick = () => {
+      const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(arch, null, 2)], { type: "application/json" }));
+      a.download = "architecture.json"; a.click();
+    };
+    document.getElementById("btnResetDefault").onclick = () => { localStorage.removeItem(STORAGE_KEY); arch = JSON.parse(JSON.stringify(FALLBACK_ARCH)); persistArch(); renderScenarios(); selectNode("rbac_gate"); };
+
+    window.addEventListener("resize", resizeCanvas);
+    (async () => { await initArch(); resizeCanvas(); persistArch(); renderScenarios(); selectNode("rbac_gate"); frame(); })();
+  </script>
+</body>
+</html>

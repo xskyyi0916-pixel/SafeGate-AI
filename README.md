@@ -17,6 +17,12 @@
 
 ---
 
+## 3D 交互式架构管理平台（Architecture-as-Code）
+
+* **在线 3D 平台**：[https://xskyyi0916-pixel.github.io/SafeGate-AI/](https://xskyyi0916-pixel.github.io/SafeGate-AI/)（由 [docs/architecture.json](./docs/architecture.json) 驱动，支持 3D 拖拽旋转、6 条信息流动与攻防模拟动画、在线编辑/新增架构节点并导出 JSON 持续演进）。
+
+---
+
 ## 云端一键运行（零本地环境依赖）
 
 点击仓库右上角 **`Code` → `Codespaces` → `Create codespace on main`**，待云端环境初始化完成后运行：
