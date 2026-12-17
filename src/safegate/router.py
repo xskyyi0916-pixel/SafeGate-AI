@@ -15,6 +15,7 @@ from typing import Optional, Protocol
 
 from safegate.audit_logger import AuditLogger
 from safegate.guardrails import (
+    SemanticGuard,
     check_input_guardrail,
     redact_pii,
     sanitize_retrieved_context,
@@ -100,11 +101,13 @@ class SafeGateRouter:
         audit_logger: Optional[AuditLogger] = None,
         l1_cache: Optional[L1SOPCache] = None,
         llm_client: Optional[LLMClient] = None,
+        semantic_guard: Optional[SemanticGuard] = None,
     ) -> None:
         self._retriever = retriever
         self._audit_logger = audit_logger
         self._l1_cache = l1_cache or L1SOPCache()
         self._llm_client: LLMClient = llm_client or DeterministicMockLLM()
+        self._semantic_guard = semantic_guard
 
     def _log(
         self,
@@ -136,8 +139,8 @@ class SafeGateRouter:
     def handle_query(self, query: str, user: UserContext, top_k: int = 3) -> GatewayResponse:
         start = time.perf_counter()
 
-        # Tier L3: Input Security Firewall (blocks injection, jailbreak, DoS before downstream)
-        guard = check_input_guardrail(query)
+        # Tier L3: Two-Stage Input Security Firewall (L3.1 rules/scoring + L3.2 pluggable SemanticGuard)
+        guard = check_input_guardrail(query, semantic_guard=self._semantic_guard)
         if not guard.allowed:
             latency_ms = round((time.perf_counter() - start) * 1000, 3)
             reason = f"{guard.risk_type}:{guard.matched_rule}"

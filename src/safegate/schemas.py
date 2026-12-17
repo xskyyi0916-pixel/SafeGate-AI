@@ -84,6 +84,9 @@ class GuardrailResult(BaseModel):
     allowed: bool
     risk_type: Optional[str] = None
     matched_rule: Optional[str] = None
+    risk_score: float = 0.0
+    stage: str = "L3.1_rules"
+    semantic_checked: bool = False
 
 
 class SanitizedChunk(BaseModel):

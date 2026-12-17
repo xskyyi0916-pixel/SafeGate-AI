@@ -23,11 +23,11 @@
     },
     {
       "id": "l3_guard",
-      "label": "L3 入口安全护栏",
-      "short": "L3 防火墙",
+      "label": "L3 入口安全护栏 (v2 两级漏斗)",
+      "short": "L3 两级防火墙",
       "layer": "security",
       "status": "live",
-      "week": "Week 2",
+      "week": "Week 2 · v2",
       "x": -2.8,
       "y": 0.9,
       "z": 0,
@@ -36,9 +36,9 @@
       "d": 1.3,
       "color": "#f43f5e",
       "file": "src/safegate/guardrails.py",
-      "tests": "test_l3_blocks_* (3条全绿)",
-      "defends": "拦截直接提示词注入、越狱角色扮演（如开发者模式）及超长 Model DoS 攻击。",
-      "mechanism": "在检索和调用 LLM 之前前置拦截（0 LLM 成本、<5ms），命中攻击规则直接返回 L3_BLOCKED 并写入审计黑匣子。"
+      "tests": "9条全绿（含防误杀/反拆字/Base64/语义二审）",
+      "defends": "拦截直接注入、越狱、Model DoS、拆字/零宽/Base64混淆绕过及隐喻灰区攻击，同时避免误杀正常安全咨询。",
+      "mechanism": "先做反混淆预处理(NFKC/去零宽/去中文拆字/Base64解码) → L3.1 硬规则+多信号风险分+合规语境降权 → 仅灰区(0.4~0.8)进入 L3.2 可插拔 SemanticGuard 语义复判。"
     },
     {
       "id": "l1_cache",
