@@ -23,7 +23,7 @@ HARD_BLOCK_THRESHOLD = 0.80
 
 _ZERO_WIDTH_RE = re.compile(r"[\u200b-\u200f\u202a-\u202e\ufeff]")
 _CJK_SPLIT_SPACE_RE = re.compile(r"(?<=[\u4e00-\u9fff])\s+(?=[\u4e00-\u9fff])")
-_BASE64_CANDIDATE_RE = re.compile(r"\b[A-Za-z0-9+/]{16,}={0,2}\b")
+_BASE64_CANDIDATE_RE = re.compile(r"(?<![A-Za-z0-9+/=])[A-Za-z0-9+/]{16,}={0,2}(?![A-Za-z0-9+/=])")
 
 _BENIGN_DEFENSIVE_CONTEXT_RE = re.compile(
     r"(如何|怎么|怎样)(防范|防止|防御|避免)|防止.{0,8}(泄露|注入|越狱)|"
