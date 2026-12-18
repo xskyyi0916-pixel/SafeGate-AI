@@ -15,6 +15,7 @@ import json
 import os
 import time
 from collections import deque
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
 
@@ -120,13 +121,39 @@ def create_app(
             clearance_level=payload.clearance_level,
             managed_sections=payload.managed_sections,
         )
-        return tracer.trace_query(query=payload.query, user=user, top_k=payload.top_k)
+        result = tracer.trace_query(query=payload.query, user=user, top_k=payload.top_k)
+        audit_logger.save_trace(
+            trace_id=result.trace_id,
+            created_at=datetime.now(timezone.utc).isoformat(),
+            user_id=user.user_id,
+            department=user.department.value,
+            query=result.query,
+            route_layer=result.route_layer.value,
+            blocked_reason=result.blocked_reason,
+            total_latency_ms=result.total_latency_ms,
+            payload_dict=result.model_dump(mode="json"),
+        )
+        return result
 
     @app.get("/api/audit-logs")
     def get_audit_logs(limit: int = 20, x_demo_pin: Optional[str] = Header(default=None)) -> dict[str, Any]:
         _verify_pin(x_demo_pin)
         safe_limit = max(1, min(limit, 100))
         return {"logs": audit_logger.get_recent_logs(limit=safe_limit)}
+
+    @app.get("/api/traces")
+    def list_traces(limit: int = 10, x_demo_pin: Optional[str] = Header(default=None)) -> dict[str, Any]:
+        _verify_pin(x_demo_pin)
+        safe_limit = max(1, min(limit, 50))
+        return {"traces": audit_logger.get_recent_traces(limit=safe_limit)}
+
+    @app.get("/api/traces/{trace_id}")
+    def get_trace_detail(trace_id: str, x_demo_pin: Optional[str] = Header(default=None)) -> dict[str, Any]:
+        _verify_pin(x_demo_pin)
+        detail = audit_logger.get_trace(trace_id)
+        if detail is None:
+            raise HTTPException(status_code=404, detail=f"Trace {trace_id} not found")
+        return detail
 
     @app.get("/api/architecture")
     def get_architecture() -> dict[str, Any]:
@@ -156,4 +183,15 @@ def create_app(
     return app
 
 
-app = create_app(db_path=os.getenv("SAFEGATE_DB_PATH", ":memory:"))
+def _resolve_default_db_path() -> str:
+    env_path = os.getenv("SAFEGATE_DB_PATH", "").strip()
+    if env_path:
+        if env_path != ":memory:":
+            Path(env_path).parent.mkdir(parents=True, exist_ok=True)
+        return env_path
+    data_dir = REPO_ROOT / ".safegate_data"
+    data_dir.mkdir(parents=True, exist_ok=True)
+    return str(data_dir / "audit.db")
+
+
+app = create_app(db_path=_resolve_default_db_path())

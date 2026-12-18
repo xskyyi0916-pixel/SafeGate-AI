@@ -138,3 +138,25 @@ def test_architecture_put_persists_to_disk(tmp_path: Path) -> None:
 
     saved_disk = json.loads((tmp_path / "architecture.json").read_text(encoding="utf-8"))
     assert saved_disk["version"] == "3.0-test"
+
+
+def test_greeting_hits_l1_cache_and_trace_is_persisted(tmp_path: Path) -> None:
+    client = _client(tmp_path)
+    res = client.post("/api/trace", json={"query": "你好"})
+    assert res.status_code == 200
+    data = res.json()
+    assert data["route_layer"] == "L1_CACHE"
+    assert data["llm_called"] is False
+    assert "SafeGate-AI" in data["final_answer"]
+
+    list_res = client.get("/api/traces?limit=5")
+    assert list_res.status_code == 200
+    traces = list_res.json()["traces"]
+    assert len(traces) == 1
+    tid = traces[0]["trace_id"]
+
+    detail_res = client.get(f"/api/traces/{tid}")
+    assert detail_res.status_code == 200
+    assert detail_res.json()["query"] == "你好"
+    assert len(detail_res.json()["steps"]) == 5
+

@@ -93,6 +93,19 @@ def build_default_l1_cache() -> L1SOPCache:
         department=Department.PUBLIC,
         security_level=SecurityLevel.PUBLIC,
     )
+    greeting = (
+        "你好！我是 SafeGate-AI 企业级安全知识库助手。"
+        "请直接输入您的业务问题（例如：桥梁伸缩缝雨天应急处置、办公安全要求、供应商招标流程、差旅报销制度等），"
+        "我将按您的部门与密级权限为您提供带溯源依据的回答。"
+    )
+    for phrase in ("你好", "您好", "hi", "hello", "你能做什么", "帮助"):
+        cache.set(
+            query=phrase,
+            answer=greeting,
+            citations=[],
+            department=Department.PUBLIC,
+            security_level=SecurityLevel.PUBLIC,
+        )
     return cache
 
 

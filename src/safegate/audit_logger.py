@@ -39,6 +39,21 @@ class AuditLogger:
             )
             """
         )
+        self._conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS traces (
+                trace_id TEXT PRIMARY KEY,
+                created_at TEXT NOT NULL,
+                user_id TEXT NOT NULL,
+                department TEXT NOT NULL,
+                query TEXT NOT NULL,
+                route_layer TEXT NOT NULL,
+                blocked_reason TEXT,
+                total_latency_ms REAL NOT NULL,
+                payload_json TEXT NOT NULL
+            )
+            """
+        )
         self._conn.commit()
 
     def record(self, entry: AuditLogEntry) -> int:
@@ -98,6 +113,62 @@ class AuditLogger:
             """
         ).fetchall()
         return {str(row["department"]): int(row["cnt"]) for row in rows}
+
+    def save_trace(
+        self,
+        trace_id: str,
+        created_at: str,
+        user_id: str,
+        department: str,
+        query: str,
+        route_layer: str,
+        blocked_reason: str | None,
+        total_latency_ms: float,
+        payload_dict: dict[str, Any],
+    ) -> None:
+        with self._lock:
+            self._conn.execute(
+                """
+                INSERT OR REPLACE INTO traces (
+                    trace_id, created_at, user_id, department, query,
+                    route_layer, blocked_reason, total_latency_ms, payload_json
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    trace_id,
+                    created_at,
+                    user_id,
+                    department,
+                    query,
+                    route_layer,
+                    blocked_reason,
+                    total_latency_ms,
+                    json.dumps(payload_dict, ensure_ascii=False),
+                ),
+            )
+            self._conn.commit()
+
+    def get_recent_traces(self, limit: int = 10) -> list[dict[str, Any]]:
+        rows = self._conn.execute(
+            """
+            SELECT trace_id, created_at, user_id, department, query,
+                   route_layer, blocked_reason, total_latency_ms
+            FROM traces
+            ORDER BY created_at DESC
+            LIMIT ?
+            """,
+            (limit,),
+        ).fetchall()
+        return [dict(row) for row in rows]
+
+    def get_trace(self, trace_id: str) -> dict[str, Any] | None:
+        row = self._conn.execute(
+            "SELECT payload_json FROM traces WHERE trace_id = ?",
+            (trace_id,),
+        ).fetchone()
+        if row is None:
+            return None
+        return dict(json.loads(row["payload_json"]))
 
     def close(self) -> None:
         self._conn.close()

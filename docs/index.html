@@ -219,6 +219,7 @@
             <button id="btnPrevStep" class="btn" disabled>⏮ 上一步</button>
             <button id="btnPlayPause" class="btn btn-primary" disabled>▶ 自动播放</button>
             <button id="btnNextStep" class="btn" disabled>⏭ 下一步</button>
+            <button id="btnCopyBundle" class="btn" disabled title="一键复制当前 Trace 诊断包发给 Agent 排查">📋 复制诊断包</button>
           </div>
           <div id="traceMeta" class="muted mono" style="font-size:11px;">尚未生成 Trace</div>
         </div>
@@ -499,6 +500,7 @@
       document.getElementById("btnPrevStep").disabled = !has || currentStep <= 0;
       document.getElementById("btnNextStep").disabled = !has || currentStep >= currentTrace.steps.length - 1;
       document.getElementById("btnPlayPause").disabled = !has;
+      document.getElementById("btnCopyBundle").disabled = !has;
       if (!has) return;
 
       const s = currentTrace.steps[currentStep];
@@ -544,6 +546,14 @@
           <div style="font-size:12px;line-height:1.5;color:#cbd5e1;">${esc(s.summary)}</div>
         </div>
       `;
+      if (currentStep === currentTrace.steps.length - 1) {
+        html += `
+          <div class="xcard" style="border-color:${currentTrace.blocked ? "var(--red)" : "var(--green)"};background:${currentTrace.blocked ? "rgba(244,63,94,0.10)" : "rgba(16,185,129,0.10)"};">
+            <div class="xcard-title"><span>最终返回给用户的真实回答</span><span class="mono">${esc(currentTrace.route_layer)}</span></div>
+            <div style="font-size:12.5px;line-height:1.55;white-space:pre-wrap;">${esc(currentTrace.final_answer)}</div>
+          </div>
+        `;
+      }
 
       if (s.node_id === "user_client") {
         html += `<div class="xcard"><div class="xcard-title"><span>透传身份工牌 (UserContext)</span></div><pre class="code">${esc(JSON.stringify(d.user_context, null, 2))}</pre></div>`;
@@ -861,6 +871,15 @@
     document.getElementById("btnPrevStep").onclick = () => { stopPlay(); goToStep(currentStep - 1); };
     document.getElementById("btnNextStep").onclick = () => { stopPlay(); goToStep(currentStep + 1); };
     document.getElementById("btnPlayPause").onclick = togglePlay;
+    document.getElementById("btnCopyBundle").onclick = async () => {
+      if (!currentTrace) return;
+      try {
+        await navigator.clipboard.writeText(JSON.stringify(currentTrace, null, 2));
+        const b = document.getElementById("btnCopyBundle");
+        b.textContent = "✅ 已复制";
+        setTimeout(() => b.textContent = "📋 复制诊断包", 1500);
+      } catch (_) {}
+    };
     document.getElementById("btnRefreshLogs").onclick = refreshAuditLogs;
 
     document.getElementById("btnSaveNode").onclick = () => {
