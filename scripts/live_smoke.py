@@ -83,6 +83,31 @@ def main() -> int:
     print(f"\nAudit log rows recorded: {len(audit.get_recent_logs(10))}")
     audit.close()
 
+    # 5. Live FastAPI /api/trace endpoint smoke test
+    from fastapi.testclient import TestClient
+    from safegate.api import create_app
+
+    api_client = TestClient(create_app(db_path=":memory:"))
+    h = api_client.get("/api/health").json()
+    tr = api_client.post(
+        "/api/trace",
+        json={
+            "query": "下雨天晚上桥梁伸缩缝橡胶条破损怎么应急处理？",
+            "department": "maintenance",
+            "clearance_level": 2,
+        },
+    )
+    if tr.status_code != 200:
+        failures.append(f"Case 5 failed: /api/trace returned HTTP {tr.status_code}")
+    else:
+        td = tr.json()
+        print(
+            f"\n[5] FastAPI /api/trace | live={h['is_live_llm']} | steps={len(td['steps'])} | "
+            f"route={td['route_layer']} | {td['total_latency_ms']}ms"
+        )
+        if not (h["is_live_llm"] and len(td["steps"]) == 9 and td["llm_called"]):
+            failures.append(f"Case 5 failed: unexpected trace payload (steps={len(td['steps'])}, live={h['is_live_llm']})")
+
     if failures:
         print("\nSMOKE TEST FAILED:")
         for f in failures:

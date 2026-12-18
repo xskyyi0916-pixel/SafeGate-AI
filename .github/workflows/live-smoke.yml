@@ -20,13 +20,13 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Install dependencies + google-genai SDK
+      - name: Install dependencies + FastAPI + google-genai SDK
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements-llm.txt
+          pip install -r requirements-api.txt -r requirements-llm.txt
           pip install -e .
 
-      - name: Run 40 offline unit & security tests first
+      - name: Run all offline unit, API & security tests first
         run: pytest -q
 
       - name: Run Live Gemini End-to-End Smoke Test

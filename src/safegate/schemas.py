@@ -133,3 +133,31 @@ class AuditLogEntry(BaseModel):
     returned_doc_ids: list[str]
     blocked_reason: Optional[str] = None
     latency_ms: float
+
+
+class TraceStep(BaseModel):
+    step_index: int
+    node_id: str
+    title: str
+    status: str  # "pass" | "block" | "warn" | "downgrade" | "hit" | "miss"
+    summary: str
+    latency_ms: float
+    input_data: dict = Field(default_factory=dict)
+    details: dict = Field(default_factory=dict)
+    output_data: dict = Field(default_factory=dict)
+
+
+class TraceResponse(BaseModel):
+    trace_id: str
+    query: str
+    user: UserContext
+    llm_backend: str
+    is_live_llm: bool
+    route_layer: RouteLayer
+    final_answer: str
+    citations: list[str] = Field(default_factory=list)
+    blocked: bool = False
+    blocked_reason: Optional[str] = None
+    llm_called: bool = False
+    total_latency_ms: float
+    steps: list[TraceStep] = Field(default_factory=list)

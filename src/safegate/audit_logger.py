@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -15,7 +16,8 @@ class AuditLogger:
 
     def __init__(self, db_path: str | Path = ":memory:") -> None:
         self._db_path = str(db_path)
-        self._conn = sqlite3.connect(self._db_path)
+        self._lock = threading.Lock()
+        self._conn = sqlite3.connect(self._db_path, check_same_thread=False)
         self._conn.row_factory = sqlite3.Row
         self._init_schema()
 
@@ -41,36 +43,37 @@ class AuditLogger:
 
     def record(self, entry: AuditLogEntry) -> int:
         """Insert an audit entry strictly via parameterized placeholders (SQLi-safe)."""
-        cursor = self._conn.execute(
-            """
-            INSERT INTO audit_logs (
-                timestamp,
-                user_id,
-                department,
-                clearance_level,
-                query,
-                route_layer,
-                allowed_pool_size,
-                returned_doc_ids,
-                blocked_reason,
-                latency_ms
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """,
-            (
-                entry.timestamp,
-                entry.user_id,
-                entry.department,
-                entry.clearance_level,
-                entry.query,
-                entry.route_layer,
-                entry.allowed_pool_size,
-                json.dumps(entry.returned_doc_ids, ensure_ascii=False),
-                entry.blocked_reason,
-                entry.latency_ms,
-            ),
-        )
-        self._conn.commit()
-        return int(cursor.lastrowid)
+        with self._lock:
+            cursor = self._conn.execute(
+                """
+                INSERT INTO audit_logs (
+                    timestamp,
+                    user_id,
+                    department,
+                    clearance_level,
+                    query,
+                    route_layer,
+                    allowed_pool_size,
+                    returned_doc_ids,
+                    blocked_reason,
+                    latency_ms
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    entry.timestamp,
+                    entry.user_id,
+                    entry.department,
+                    entry.clearance_level,
+                    entry.query,
+                    entry.route_layer,
+                    entry.allowed_pool_size,
+                    json.dumps(entry.returned_doc_ids, ensure_ascii=False),
+                    entry.blocked_reason,
+                    entry.latency_ms,
+                ),
+            )
+            self._conn.commit()
+            return int(cursor.lastrowid)
 
     def get_recent_logs(self, limit: int = 20) -> list[dict[str, Any]]:
         rows = self._conn.execute(

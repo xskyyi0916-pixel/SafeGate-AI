@@ -18,9 +18,15 @@
 
 ---
 
-## 3D 交互式架构管理平台（Architecture-as-Code）
+## 3D 实时单步调试平台 v3.0（零模拟 · 直连真实 FastAPI 后端）
 
-* **在线 3D 平台**：[https://xskyyi0916-pixel.github.io/SafeGate-AI/](https://xskyyi0916-pixel.github.io/SafeGate-AI/)（由 [docs/architecture.json](./docs/architecture.json) 驱动，支持 3D 拖拽旋转、6 条信息流动与攻防模拟动画、在线编辑/新增架构节点并导出 JSON 持续演进）。
+* **Architecture-as-Code 数据源**：[docs/architecture.json](./docs/architecture.json)
+* **在云端 Codespaces 启动真实后端（自动转发端口 8000，直连 `GEMINI_API_KEY`）**：
+  ```bash
+  uvicorn safegate.api:app --host 0.0.0.0 --port 8000
+  ```
+* **支持 7×24 永久云端部署**：仓库内置 `Dockerfile`（默认监听 `7860`），可直接部署到 Hugging Face Spaces / Render / Railway 并配置 `GEMINI_API_KEY`（及可选防刷口令 `SAFEGATE_DEMO_PIN`）。
+* **静态预览入口**：[https://xskyyi0916-pixel.github.io/SafeGate-AI/](https://xskyyi0916-pixel.github.io/SafeGate-AI/)（需在顶部填入真实后端地址，绝不使用假 Mock）。
 
 ---
 
