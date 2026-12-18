@@ -19,7 +19,7 @@ from typing import Any, Optional
 from safegate.router import DeterministicMockLLM, LLMClient
 from safegate.schemas import SanitizedChunk
 
-DEFAULT_GEMINI_MODEL = "gemini-4-hydrogen"
+DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
 
 SYSTEM_INSTRUCTION = (
     "你是 SafeGate-AI 企业级安全知识库助手。"
@@ -55,10 +55,12 @@ class GeminiLLMClient:
         api_key: Optional[str] = None,
         model: str = DEFAULT_GEMINI_MODEL,
         store: bool = False,
+        timeout_ms: int = 25_000,
         client: Optional[Any] = None,
     ) -> None:
         self.model = model
         self.store = store
+        self.timeout_ms = timeout_ms
         if client is not None:
             self._client = client
             return
@@ -77,7 +79,10 @@ class GeminiLLMClient:
                 "google-genai SDK is not installed. Run: pip install -r requirements-llm.txt"
             ) from exc
 
-        self._client = genai.Client(api_key=resolved_key)
+        self._client = genai.Client(
+            api_key=resolved_key,
+            http_options={"timeout": self.timeout_ms},
+        )
 
     def generate(self, query: str, context_chunks: list[SanitizedChunk]) -> str:
         prompt = build_grounded_prompt(query, context_chunks)
