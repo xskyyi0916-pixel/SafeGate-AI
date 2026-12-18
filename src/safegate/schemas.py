@@ -102,6 +102,9 @@ class VerificationResult(BaseModel):
     action: str  # "accept" | "downgrade_raw_excerpt" | "abstain"
     reason: str
     citations: list[str] = Field(default_factory=list)
+    stage: str = "V1_deterministic"
+    judge_checked: bool = False
+    violation_type: Optional[str] = None
 
 
 class GatewayResponse(BaseModel):

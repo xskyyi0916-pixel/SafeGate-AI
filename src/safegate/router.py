@@ -30,7 +30,7 @@ from safegate.schemas import (
     SecurityLevel,
     UserContext,
 )
-from safegate.verifier import verify_answer
+from safegate.verifier import EntailmentJudge, verify_answer
 
 
 class LLMClient(Protocol):
@@ -102,12 +102,14 @@ class SafeGateRouter:
         l1_cache: Optional[L1SOPCache] = None,
         llm_client: Optional[LLMClient] = None,
         semantic_guard: Optional[SemanticGuard] = None,
+        entailment_judge: Optional[EntailmentJudge] = None,
     ) -> None:
         self._retriever = retriever
         self._audit_logger = audit_logger
         self._l1_cache = l1_cache or L1SOPCache()
         self._llm_client: LLMClient = llm_client or DeterministicMockLLM()
         self._semantic_guard = semantic_guard
+        self._entailment_judge = entailment_judge
 
     def _log(
         self,
@@ -208,7 +210,12 @@ class SafeGateRouter:
             )
 
         raw_answer = self._llm_client.generate(query, sanitized_chunks)
-        verification = verify_answer(raw_answer, retrieval.hits, sanitized_chunks)
+        verification = verify_answer(
+            raw_answer,
+            retrieval.hits,
+            sanitized_chunks,
+            entailment_judge=self._entailment_judge,
+        )
 
         if verification.action == "downgrade_raw_excerpt":
             top_chunk = sanitized_chunks[0]

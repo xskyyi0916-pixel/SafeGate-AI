@@ -118,11 +118,11 @@
     },
     {
       "id": "verifier_gate",
-      "label": "Verifier 防幻觉校验",
-      "short": "Verifier 校验",
+      "label": "Verifier 防幻觉校验 (v2 两级漏斗)",
+      "short": "Verifier v2",
       "layer": "reasoning",
       "status": "live",
-      "week": "Week 2",
+      "week": "Week 2 · v2",
       "x": 4.5,
       "y": 1.3,
       "z": -2.2,
@@ -131,9 +131,9 @@
       "d": 1.25,
       "color": "#f59e0b",
       "file": "src/safegate/verifier.py",
-      "tests": "test_verifier_downgrades_* & abstain",
-      "defends": "防止大模型在无依据或弱相关时一本正经胡编养护规范或应急参数。",
-      "mechanism": "计算回答与原文的事实一致性得分：无授权依据直接拒答（abstain，不调 LLM）；低一致性自动降级为仅展示权威原文摘录。"
+      "tests": "8条全绿（数字/桩号/假引用/极性反转/V2裁判）",
+      "defends": "防无依据瞎编、精细数字/桩号篡改(5000→500)、伪造[doc_id]引用及严禁→允许极性反转。",
+      "mechanism": "V1 确定性硬核对(空库拒答/假引用/数字桩号精确比对/极性反转/词面重叠) → 仅灰区改写(0.08~0.30)送 V2 可插拔 EntailmentJudge 复核。"
     },
     {
       "id": "pii_redactor",
