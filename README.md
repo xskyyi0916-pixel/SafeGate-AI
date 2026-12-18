@@ -12,7 +12,8 @@
 * **OWASP AI 安全防火墙（`guardrails.py` v2 两级漏斗）**：入口先做反混淆预处理（NFKC / 去零宽 / 去中文拆字空格 / Base64 解码）→ L3.1 硬规则与多信号风险分（带正常安全咨询降权防误杀）→ 仅灰区请求触发 L3.2 可插拔 `SemanticGuard` 语义复判；入模前清洗外部文档中的**间接提示词注入**；输出侧自动脱敏身份证、手机号、邮箱与银行卡 PII。
 * **三层路由 + Verifier v2 防幻觉（`router.py` & `verifier.py`）**：L1 权限感知高频缓存 `<50ms` 直返（实测混合流量降低 LLM 调用 `≥40%`）；L2 经 Verifier v2 两级漏斗核对（V1 查空库拒答、伪造 `[doc_id]` 引用、数字/桩号精确比对、严禁↔允许极性反转；V2 仅对灰区同义改写调用可插拔 `EntailmentJudge`），不达标自动降级为权威原文摘录。
 * **全链路参数化审计日志**：基于 SQLite 参数化查询记录每一次 L1/L2/L3 请求的身份、密级、命中文档与延迟，原生防范 SQL 注入并满足等保审计追溯要求。
-* **云端自动化 TDD 安全门禁**：集成 GitHub Actions CI，每次提交自动运行 **34 项** `pytest` 越权阻断、抗投毒、反混淆防注入、防误杀、硬事实核对与防幻觉验证套件。
+* **云端自动化 TDD 安全门禁**：集成 GitHub Actions CI，每次提交自动运行 **39 项** `pytest` 越权阻断、抗投毒、反混淆防注入、防误杀、硬事实核对、LLM 路由工厂与防幻觉验证套件。
+* **多模型可插拔推理层（`llm_client.py`）**：基于环境变量自动切换 **Gemini API（官方 `google-genai` Interactions API + `gemini-4-hydrogen`，默认 `store=False` 保护隐私）** → **国产 OpenAI 兼容模型（DeepSeek / Qwen / Ollama）** → **离线 `DeterministicMockLLM`**。
 * **后续里程碑（见 [SPEC.md](./SPEC.md)）**：LangGraph 最小权限 Agent 与人工审批闭环 → Streamlit 在线演示台与 OWASP 30+ 红队评测。
 
 ---

@@ -99,11 +99,11 @@
     },
     {
       "id": "llm_engine",
-      "label": "可控 LLM 推理层",
-      "short": "LLM 推理层",
+      "label": "可控 LLM 推理层 (Gemini 4 / 多模型)",
+      "short": "LLM (Gemini 4)",
       "layer": "reasoning",
       "status": "live",
-      "week": "Week 2",
+      "week": "Week 2 · v2.3",
       "x": 4.5,
       "y": 0.4,
       "z": 0.2,
@@ -111,10 +111,10 @@
       "h": 0.85,
       "d": 1.2,
       "color": "#0ea5e9",
-      "file": "src/safegate/router.py",
-      "tests": "DeterministicMockLLM / API 抽象协议",
-      "defends": "解耦底层模型依赖，支持国产开源私有化模型（Qwen/DeepSeek）与离线测试模式一键切换。",
-      "mechanism": "仅接收经过权限过滤且清洗干净的上下文片段生成带 [doc_id] 溯源引用的回答。"
+      "file": "src/safegate/llm_client.py",
+      "tests": "test_llm_client.py (5条全绿)",
+      "defends": "解耦底层模型依赖，支持 Gemini 4 Hydrogen (store=False 隐私模式)、国产开源模型(DeepSeek/Qwen/Ollama)与离线 Mock 一键切换。",
+      "mechanism": "使用 <authorized_context> 标签强制隔离指令与数据，按环境变量优先级自动路由：GEMINI_API_KEY → OPENAI 兼容 → MockLLM。"
     },
     {
       "id": "verifier_gate",

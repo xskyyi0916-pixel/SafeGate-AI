@@ -11,6 +11,11 @@ dependencies = [
     "pydantic>=2.0.0",
 ]
 
+[project.optional-dependencies]
+gemini = [
+    "google-genai>=3.8.0",
+]
+
 [tool.setuptools.packages.find]
 where = ["src"]
 
