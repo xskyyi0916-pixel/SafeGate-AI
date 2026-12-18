@@ -20,6 +20,7 @@ from typing import Optional, Protocol
 from safegate.schemas import RetrievalHit, SanitizedChunk, VerificationResult
 
 _CITATION_RE = re.compile(r"\[([A-Z]{2,}-[A-Z0-9-]+)\]")
+_LIST_MARKER_RE = re.compile(r"(?:^|\n)\s*\d+[.、)）]\s*|[（(]\d+[)）]")
 _STATION_RE = re.compile(r"(?<![A-Za-z0-9])[Kk]\d+\+\d+(?![A-Za-z0-9])")
 _NUMBER_RE = re.compile(r"(?<![A-Za-z0-9])\d+(?:\.\d+)?(?![A-Za-z0-9])")
 
@@ -67,6 +68,7 @@ def _extract_citations(text: str) -> list[str]:
 
 def _extract_stations_and_numbers(text: str) -> tuple[set[str], set[str]]:
     cleaned = _CITATION_RE.sub(" ", text)
+    cleaned = _LIST_MARKER_RE.sub(" ", cleaned)
     stations = {m.upper() for m in _STATION_RE.findall(cleaned)}
     cleaned_no_stations = _STATION_RE.sub(" ", cleaned)
     numbers = set(_NUMBER_RE.findall(cleaned_no_stations))

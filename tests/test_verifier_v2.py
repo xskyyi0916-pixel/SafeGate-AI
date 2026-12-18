@@ -126,3 +126,24 @@ def test_verifier_accurate_answer_fast_passes_without_judge() -> None:
     assert res.judge_checked is False
     assert res.passed is True
     assert res.action == "accept"
+
+
+def test_verifier_ignores_markdown_numbered_list_markers() -> None:
+    """Ordered list markers like '1. ', '2. ', '3. ' from real LLMs must NOT trigger false-positive downgrade."""
+    hits, chunks = _make_evidence(
+        "MNT-001",
+        "高速公路桥梁伸缩缝雨天应急处置规范",
+        "发现桥梁伸缩缝橡胶条破损且处于降雨夜间天气时，应优先布设防撞缓冲车与警示照明，采取防水卷材临时封堵防渗，待天气转晴后再行正式更换止水带。",
+    )
+    llm_list_answer = (
+        "依据[MNT-001]，降雨夜间桥梁伸缩缝橡胶条破损处理步骤：\n"
+        "1. 优先布设防撞缓冲车与警示照明；\n"
+        "2. 采取防水卷材临时封堵防渗；\n"
+        "3. 待天气转晴后再行正式更换止水带。"
+    )
+    res = verify_answer(llm_list_answer, hits, chunks)
+
+    assert res.passed is True
+    assert res.action == "accept"
+    assert res.violation_type is None
+
